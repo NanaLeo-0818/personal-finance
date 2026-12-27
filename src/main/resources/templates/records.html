@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>收支账单 · 个人收支管理</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="content-page">
+<div th:replace="~{fragments/nav :: siteNav}"></div>
+<main class="content-shell">
+    <header class="page-top">
+        <div><h1>收支账单</h1><p>按月份、类型和分类查看自己的记录。</p></div>
+        <div class="page-actions">
+            <a class="button button-secondary" th:href="@{/records/export(month=${month})}">导出本月 CSV</a>
+            <a class="button button-primary" th:href="@{/records/new}">＋ 记一笔</a>
+        </div>
+    </header>
+    <p class="notice notice-error" role="alert" th:if="${error}" th:text="${error}"></p>
+    <p class="notice notice-success" role="status" th:if="${success}" th:text="${success}"></p>
+    <section class="panel" aria-label="筛选账单">
+        <form class="form-grid" th:action="@{/records}" method="get">
+            <label class="field-label">月份<input type="month" name="month" th:value="${month}" required></label>
+            <label class="field-label">收支类型
+                <select name="type">
+                    <option value="">全部</option>
+                    <option value="EXPENSE" th:selected="${type == 'EXPENSE'}">支出</option>
+                    <option value="INCOME" th:selected="${type == 'INCOME'}">收入</option>
+                </select>
+            </label>
+            <label class="field-label">分类
+                <select name="categoryId">
+                    <option value="">全部</option>
+                    <option th:each="category : ${categories}" th:value="${category.id}"
+                            th:selected="${categoryId == category.id}"
+                            th:text="${(category.type == 'INCOME' ? '收入 · ' : '支出 · ') + category.name}">分类</option>
+                </select>
+            </label>
+            <div><button class="button button-primary" type="submit">查看账单</button></div>
+        </form>
+    </section>
+    <section class="panel">
+        <h2><span th:text="${month}">2026-01</span> 的账单</h2>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>日期</th><th>类型</th><th>分类</th><th>金额</th><th>备注</th><th>来源</th><th>操作</th></tr></thead>
+                <tbody>
+                <tr th:each="record : ${records}">
+                    <td th:text="${record.recordDate}">2026-01-01</td>
+                    <td th:text="${record.type == 'INCOME' ? '收入' : '支出'}">支出</td>
+                    <td th:text="${record.categoryName}">餐饮</td>
+                    <td th:class="${record.type == 'INCOME' ? 'amount-income' : 'amount-expense'}"
+                        th:text="${'¥' + record.amount}">¥0.00</td>
+                    <td th:text="${record.remark}">备注</td>
+                    <td><span class="chip" th:classappend="${record.source == 'RECURRING' ? '' : 'chip-muted'}"
+                              th:text="${record.source == 'RECURRING' ? '固定收支' : '手动'}">手动</span></td>
+                    <td class="row-actions">
+                        <a th:href="@{/records/{id}/edit(id=${record.id})}">编辑</a>
+                        <form th:action="@{/records/{id}/delete(id=${record.id})}" method="post"
+                              onsubmit="return confirm('确认删除这笔账单？')">
+                            <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+                            <input type="hidden" name="month" th:value="${month}">
+                            <button class="link-button" type="submit">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(records)}"><td colspan="7" class="empty-message">这个月份还没有符合条件的账单。</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav class="site-nav" th:fragment="siteNav" aria-label="主导航">
+    <div class="site-nav-inner">
+        <a class="site-brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true">¥</span> 个人收支管理</a>
+        <div class="site-links">
+            <a th:href="@{/}">首页</a>
+            <a th:href="@{/records}">账单</a>
+            <a th:href="@{/statistics}">统计</a>
+            <a th:href="@{/budgets}">预算</a>
+            <a th:href="@{/recurring}">固定收支</a>
+            <a th:href="@{/categories}">分类管理</a>
+        </div>
+        <div class="site-account">
+            <span class="site-username" th:text="${session.username}">用户</span>
+            <a class="account-link" th:href="@{/account/password}">修改密码</a>
+            <form th:action="@{/logout}" method="post">
+                <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+                <button class="signout" type="submit">退出登录</button>
+            </form>
+        </div>
+    </div>
+</nav>
+</body>
+</html>

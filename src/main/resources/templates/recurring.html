@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>固定收支 · 个人收支管理</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="content-page">
+<div th:replace="~{fragments/nav :: siteNav}"></div>
+<main class="content-shell">
+    <header class="page-top"><div><h1>固定收支</h1><p>为工资、房租等项目设置每月重复记录。</p></div></header>
+    <p class="notice notice-error" role="alert" th:if="${error}" th:text="${error}"></p>
+    <p class="notice notice-success" role="status" th:if="${success}" th:text="${success}"></p>
+    <section class="panel">
+        <h2>新增固定收支</h2>
+        <p class="panel-note">到设定日期后，访问账单或统计页会生成当月记录；每个月只生成一次。31 日在较短月份按该月最后一天计算。</p>
+        <form th:action="@{/recurring}" method="post">
+            <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+            <div class="form-grid">
+                <label class="field-label">收支类型
+                    <select id="rule-type" name="type" required>
+                        <option value="EXPENSE">支出</option><option value="INCOME">收入</option>
+                    </select>
+                </label>
+                <label class="field-label">分类
+                    <select id="rule-category" name="categoryId" required>
+                        <option value="">请选择</option>
+                        <option th:each="category : ${categories}" th:value="${category.id}"
+                                th:attr="data-type=${category.type}" th:text="${category.name}">分类</option>
+                    </select>
+                </label>
+                <label class="field-label">每次金额（元）
+                    <input type="number" name="amount" min="0.01" max="9999999999.99" step="0.01" required>
+                </label>
+                <label class="field-label">每月几号
+                    <input type="number" name="dayOfMonth" min="1" max="31" value="1" required>
+                </label>
+                <label class="field-label">开始月份
+                    <input type="month" name="startMonth" th:value="${currentMonth}" required>
+                </label>
+                <label class="field-label">备注
+                    <input type="text" name="remark" maxlength="255" placeholder="例如：房租">
+                </label>
+            </div>
+            <div class="form-actions"><button class="button button-primary" type="submit">保存固定收支</button></div>
+        </form>
+    </section>
+    <section class="panel">
+        <h2>我的固定收支</h2>
+        <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>类型</th><th>分类</th><th>金额</th><th>每月日期</th><th>开始月份</th><th>备注</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+            <tr th:each="rule : ${rules}">
+                <td th:text="${rule.type == 'INCOME' ? '收入' : '支出'}">支出</td>
+                <td th:text="${rule.categoryName}">房租</td>
+                <td th:text="${'¥' + rule.amount}">¥0</td>
+                <td th:text="${rule.dayOfMonth + '日'}">1日</td>
+                <td th:text="${rule.startMonth}">2026-01-01</td>
+                <td th:text="${rule.remark}">备注</td>
+                <td><span class="chip" th:classappend="${rule.active ? '' : 'chip-muted'}"
+                          th:text="${rule.active ? '启用' : '暂停'}">启用</span></td>
+                <td class="row-actions">
+                    <form th:action="@{/recurring/{id}/toggle(id=${rule.id})}" method="post">
+                        <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+                        <button class="link-button" type="submit" th:text="${rule.active ? '暂停' : '启用'}">暂停</button>
+                    </form>
+                    <form th:action="@{/recurring/{id}/delete(id=${rule.id})}" method="post"
+                          onsubmit="return confirm('确认删除这条固定收支规则？历史账单会保留。')">
+                        <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+                        <button class="link-button" type="submit">删除</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rules)}"><td colspan="8" class="empty-message">还没有固定收支规则。</td></tr>
+            </tbody>
+        </table></div>
+    </section>
+</main>
+<script>
+(function () {
+    const type = document.getElementById('rule-type');
+    const category = document.getElementById('rule-category');
+    function filter() {
+        Array.from(category.options).forEach(function (option) {
+            if (option.value) option.hidden = option.dataset.type !== type.value;
+        });
+        if (category.selectedOptions.length && category.selectedOptions[0].hidden) category.value = '';
+    }
+    type.addEventListener('change', filter); filter();
+}());
+</script>
+</body>
+</html>

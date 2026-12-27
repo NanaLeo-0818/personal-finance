@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>注册 · 个人收支管理系统</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="auth-page">
+<main class="auth-shell">
+    <a class="auth-brand" th:href="@{/login}"><span class="brand-mark" aria-hidden="true">¥</span> 个人收支管理</a>
+    <section class="auth-card" aria-labelledby="register-title">
+        <span class="eyebrow">创建账号</span>
+        <h1 id="register-title">开始记录每一天</h1>
+        <p class="auth-intro">注册后可以保存属于自己的收支分类。</p>
+
+        <p class="notice notice-error" role="alert" th:if="${error}" th:text="${error}"></p>
+
+        <form th:action="@{/register}" method="post">
+            <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+            <label class="form-field" for="username">用户名
+                <input id="username" name="username" type="text" th:value="${username}"
+                       pattern="[A-Za-z0-9_]{3,50}" title="3～50位字母、数字或下划线"
+                       maxlength="50" autocomplete="username" required autofocus>
+                <small>3～50 位字母、数字或下划线</small>
+            </label>
+            <label class="form-field" for="password">密码
+                <input id="password" name="password" type="password" minlength="8"
+                       autocomplete="new-password" required>
+                <small>至少 8 位；密码不会以明文保存</small>
+            </label>
+            <label class="form-field" for="confirmPassword">确认密码
+                <input id="confirmPassword" name="confirmPassword" type="password"
+                       minlength="8" autocomplete="new-password" required>
+            </label>
+            <button class="button button-primary button-full" type="submit">创建账号</button>
+        </form>
+        <p class="auth-switch">已有账号？<a th:href="@{/login}">返回登录</a></p>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>月度预算 · 个人收支管理</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="content-page">
+<div th:replace="~{fragments/nav :: siteNav}"></div>
+<main class="content-shell">
+    <header class="page-top"><div><h1>月度预算</h1><p>按支出分类设置限额，查看已使用金额。</p></div></header>
+    <p class="notice notice-error" role="alert" th:if="${error}" th:text="${error}"></p>
+    <p class="notice notice-success" role="status" th:if="${success}" th:text="${success}"></p>
+    <section class="panel">
+        <form th:action="@{/budgets}" method="get" class="form-grid two">
+            <label class="field-label">查看月份<input type="month" name="month" th:value="${month}" required></label>
+            <div><button class="button button-secondary" type="submit">切换月份</button></div>
+        </form>
+    </section>
+    <section class="panel">
+        <h2>设置分类预算</h2>
+        <p class="panel-note">同一月份再次保存同一分类，会更新已有预算。</p>
+        <form th:action="@{/budgets}" method="post" class="form-grid">
+            <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+            <label class="field-label">月份<input type="month" name="month" th:value="${month}" required></label>
+            <label class="field-label">支出分类
+                <select name="categoryId" required>
+                    <option value="">请选择</option>
+                    <option th:each="category : ${categories}" th:value="${category.id}"
+                            th:text="${category.name}">餐饮</option>
+                </select>
+            </label>
+            <label class="field-label">预算金额（元）
+                <input type="number" name="amount" min="0.01" max="9999999999.99" step="0.01" required>
+            </label>
+            <div><button class="button button-primary" type="submit">保存预算</button></div>
+        </form>
+        <p class="panel-note" th:if="${#lists.isEmpty(categories)}">请先在<a th:href="@{/categories}">分类管理</a>添加支出分类。</p>
+    </section>
+    <section class="panel">
+        <h2><span th:text="${month}">2026-01</span> 的使用情况</h2>
+        <p class="empty-message" th:if="${#lists.isEmpty(budgets)}">这个月还没有设置预算。</p>
+        <div class="budget-row" th:each="budget : ${budgets}"
+             th:classappend="${budget.status == '已超支' ? 'budget-over' : (budget.percent >= 80 ? 'budget-warn' : '')}">
+            <div class="budget-row-head">
+                <strong th:text="${budget.categoryName}">餐饮</strong>
+                <span>已用 <strong th:text="${'¥' + budget.spent}">¥0</strong> / <span th:text="${'¥' + budget.amount}">¥0</span></span>
+            </div>
+            <div class="progress-track" role="img" th:aria-label="${budget.categoryName + '预算已使用' + budget.percent + '%'}">
+                <span class="progress-fill" th:style="${'width:' + budget.percent + '%'}"></span>
+            </div>
+            <div class="budget-row-head">
+                <small th:text="${budget.status}">正常</small>
+                <form th:action="@{/budgets/{id}/delete(id=${budget.id})}" method="post"
+                      onsubmit="return confirm('确认删除这项预算？')">
+                    <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+                    <input type="hidden" name="month" th:value="${month}">
+                    <button class="link-button" type="submit">删除预算</button>
+                </form>
+            </div>
+        </div>
+    </section>
+</main>
+</body>
+</html>

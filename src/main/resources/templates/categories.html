@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>分类管理 · 个人收支管理系统</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <style>
+        body.categories-page { margin:0; color:#203447; background:#f3f6fa; font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; }
+        .categories-page * { box-sizing:border-box; }
+        .categories-page [hidden] { display:none !important; }
+        .categories-page a { color:#0f766e; text-underline-offset:3px; }
+        .categories-page h1,.categories-page h2,.categories-page p { margin:0; }
+        .categories-page h1 { font-size:34px; } .categories-page h2 { font-size:23px; }
+        .categories-page .page-shell { width:min(1200px,100%); margin:auto; padding:28px 20px 45px; }
+        .categories-page .page-header,.categories-page .section-heading,.categories-page .toolbar,.categories-page .preset-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+        .categories-page .page-header { margin-bottom:22px; } .categories-page .account { overflow-wrap:anywhere; }
+        .categories-page .muted,.categories-page small { color:#687b8c; font-size:15px; }
+        .categories-page .layout { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:20px; align-items:start; }
+        .categories-page .card { min-width:0; padding:21px; background:white; border:1px solid #e0e7ee; border-radius:14px; }
+        .categories-page .card>p,.categories-page .card>form { margin-top:14px; }
+        .categories-page input,.categories-page select,.categories-page button { font:inherit; border-radius:7px; }
+        .categories-page input[type="text"],.categories-page input[type="search"],.categories-page select { min-width:0; width:100%; padding:9px 10px; border:1px solid #c6d2de; background:white; }
+        .categories-page input[type="checkbox"] { width:17px; height:17px; flex-shrink:0; accent-color:#0f766e; }
+        .categories-page button { cursor:pointer; padding:8px 12px; border:1px solid #c6d2de; background:white; color:#294558; }
+        .categories-page button:hover { background:#f0f7f5; } .categories-page button:disabled { cursor:not-allowed; opacity:.5; }
+        .categories-page .primary { color:white; background:#0f766e; border-color:#0f766e; } .categories-page .primary:hover { background:#0b625b; }
+        .categories-page :focus-visible { outline:3px solid #7dd3c9; outline-offset:2px; }
+        .categories-page .toolbar { margin:12px 0; } .categories-page .button-group { display:flex; gap:6px; flex-wrap:wrap; }
+        .categories-page .filter-button[aria-pressed="true"] { background:#e2f3ec; border-color:#8ac4b4; color:#096456; }
+        .categories-page .field { display:block; margin:13px 0; } .categories-page .field input,.categories-page .field select { margin-top:5px; }
+        .categories-page .preset-group { border:1px solid #dce5ed; border-radius:9px; margin-top:9px; overflow:hidden; }
+        .categories-page summary { display:flex; gap:9px; align-items:center; padding:11px; cursor:pointer; background:#f8fafc; }
+        .categories-page .group-title { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }
+        .categories-page .preset-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:3px; padding:7px; }
+        .categories-page .preset-item { display:flex; gap:7px; align-items:center; min-height:41px; padding:7px; cursor:pointer; border-radius:6px; }
+        .categories-page .preset-item:hover { background:#eef7f3; } .categories-page .preset-name { flex:1; overflow-wrap:anywhere; }
+        .categories-page .is-existing { color:#8996a3; cursor:default; } .categories-page .preset-meta { display:flex; gap:4px; flex-wrap:wrap; }
+        .categories-page .badge,.categories-page .count-pill { padding:2px 7px; border-radius:6px; font-size:12px; white-space:nowrap; background:#eef3f7; }
+        .categories-page .income { color:#17694f; background:#e4f5e9; } .categories-page .expense { color:#896216; background:#fff3d6; }
+        .categories-page .preset-footer { padding-top:16px; margin-top:14px; border-top:1px solid #e2e9ef; }
+        .categories-page .alert { padding:12px 15px; margin-bottom:16px; border-radius:9px; overflow-wrap:anywhere; }
+        .categories-page .alert-error { color:#a32935; background:#ffedef; } .categories-page .alert-success { color:#17694f; background:#e8f7ed; }
+        .categories-page .my-categories { margin-top:22px; } .categories-page .table-scroll { width:100%; overflow:auto; margin-top:16px; }
+        .categories-page table { border-collapse:collapse; width:100%; min-width:510px; text-align:left; }
+        .categories-page th,.categories-page td { padding:12px 9px; border-bottom:1px solid #e4ebf1; } .categories-page th { font-size:15px; color:#687b8c; }
+        .categories-page .rename-form { display:flex; align-items:center; gap:8px; } .categories-page .rename-form button { flex-shrink:0; }
+        .categories-page .danger { color:#b23847; border-color:#e9bbc2; } .categories-page .empty-state { padding:22px 10px; text-align:center; color:#687b8c; }
+        .categories-page .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+        @media(max-width:800px) { .categories-page .layout { grid-template-columns:1fr; } .categories-page .page-shell { padding:20px 15px 35px; } }
+    </style>
+</head>
+<body class="categories-page">
+<div th:replace="~{fragments/nav :: siteNav}"></div>
+<main class="page-shell">
+    <header class="page-header">
+        <div>
+            <h1>分类管理</h1>
+            <p class="muted">从常用分类中按需选择，也可以添加自己的分类。</p>
+        </div>
+    </header>
+
+    <p class="alert alert-error" role="alert"
+       th:if="${error}" th:text="${error}"></p>
+    <p class="alert alert-success" role="status"
+       th:if="${success}" th:text="${success}"></p>
+
+    <div class="layout">
+        <section class="card" aria-labelledby="preset-heading">
+            <div class="section-heading">
+                <h2 id="preset-heading">常用分类库</h2>
+                <span class="count-pill">
+                    <span th:text="${presetCount}">125</span> 项可选
+                </span>
+            </div>
+            <p class="muted">
+                展开分组逐项勾选，或用“勾选常用”快速开始。点击添加后才会加入你的分类。
+            </p>
+
+            <form id="preset-form" th:action="@{/categories/presets}" method="post">
+                <input type="hidden" name="_csrf"
+                       th:value="${session.csrfToken}">
+
+                <div data-js-only hidden>
+                    <label class="field" for="preset-search">
+                        搜索常用分类
+                        <input id="preset-search" type="search"
+                               placeholder="搜索名称或分组，例如：餐饮、交通、宠物"
+                               autocomplete="off">
+                    </label>
+
+                    <div class="toolbar">
+                        <div class="button-group" role="group" aria-label="筛选收支类型">
+                            <button class="filter-button" type="button"
+                                    data-type-filter="ALL" aria-pressed="true">全部</button>
+                            <button class="filter-button" type="button"
+                                    data-type-filter="EXPENSE" aria-pressed="false">支出</button>
+                            <button class="filter-button" type="button"
+                                    data-type-filter="INCOME" aria-pressed="false">收入</button>
+                        </div>
+
+                        <div class="button-group">
+                            <button id="select-recommended" type="button">勾选常用</button>
+                            <button id="select-visible" type="button">全选筛选结果</button>
+                            <button id="clear-selection" type="button">清空选择</button>
+                        </div>
+                    </div>
+
+                    <p class="muted">
+                        <span id="preset-results-status" aria-live="polite"></span>
+                        筛选不会清除已选项；“已添加”项目无需重复添加。
+                    </p>
+                </div>
+
+                <noscript>
+                    <p class="muted">展开下方分组，勾选所需分类后点击“添加所选分类”。</p>
+                </noscript>
+
+                <div class="groups">
+                    <details class="preset-group" data-preset-group
+                             th:each="group, state : ${presetGroups}"
+                             th:open="${state.first}"
+                             th:attr="data-type=${group.type},data-group-title=${group.title}">
+                        <summary>
+                            <span class="badge"
+                                  th:classappend="${group.type == 'INCOME' ? 'income' : 'expense'}"
+                                  th:text="${group.type == 'INCOME' ? '收入' : '支出'}">支出</span>
+                            <span class="group-title" th:text="${group.title}">餐饮食品</span>
+                            <small data-group-count
+                                   th:text="${#lists.size(group.items) + ' 项'}">0 项</small>
+                        </summary>
+
+                        <div class="preset-grid">
+                            <label class="preset-item" data-preset-item
+                                   th:each="preset : ${group.items}"
+                                   th:with="added=${existingPresetIds.contains(preset.id)}"
+                                   th:classappend="${added ? 'is-existing' : ''}"
+                                   th:attr="data-preset-name=${preset.name}">
+                                <input class="preset-checkbox" type="checkbox"
+                                       name="presetIds" th:value="${preset.id}"
+                                       th:disabled="${added}"
+                                       th:attr="data-recommended=${preset.recommended}">
+                                <span class="preset-name" th:text="${preset.name}">分类名称</span>
+                                <span class="preset-meta">
+                                    <small th:if="${preset.recommended}">常用</small>
+                                    <small class="existing-tag" th:if="${added}">已添加</small>
+                                </span>
+                            </label>
+                        </div>
+                    </details>
+                </div>
+
+                <p class="empty-state" id="preset-no-results" hidden>
+                    没有匹配的分类，请换一个关键词或切换收支类型。
+                </p>
+
+                <div class="preset-footer">
+                    <span data-js-only hidden aria-live="polite">
+                        已选 <strong id="preset-selected-count">0</strong> 项
+                    </span>
+                    <button id="add-presets" class="primary" type="submit">
+                        添加所选分类
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <aside class="card" aria-labelledby="manual-heading">
+            <h2 id="manual-heading">自定义分类</h2>
+            <p class="muted">没有合适的选项？自己添加一个。</p>
+
+            <form th:action="@{/categories}" method="post">
+                <input type="hidden" name="_csrf"
+                       th:value="${session.csrfToken}">
+
+                <label class="field" for="category-name">
+                    分类名称
+                    <input id="category-name" type="text" name="name"
+                           th:value="${inputName}" maxlength="50"
+                           placeholder="例如：通勤早餐" required>
+                </label>
+
+                <label class="field" for="category-type">
+                    收支类型
+                    <select id="category-type" name="type" required>
+                        <option value="EXPENSE">支出</option>
+                        <option value="INCOME"
+                                th:selected="${inputType == 'INCOME'}">收入</option>
+                    </select>
+                </label>
+
+                <button class="primary" type="submit">添加自定义分类</button>
+            </form>
+
+            <p class="muted">
+                同一收支类型下，分类名称不能重复。添加后可以改名，收支类型保持固定。
+            </p>
+        </aside>
+    </div>
+
+    <section class="card my-categories" aria-labelledby="mine-heading">
+        <div class="section-heading">
+            <h2 id="mine-heading">我的分类</h2>
+            <span class="count-pill">
+                <span th:text="${#lists.size(categories)}">0</span> 项
+            </span>
+        </div>
+        <p class="muted">修改名称后点击保存。已被账单、预算或固定收支使用的分类不能删除。</p>
+
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">分类名称</th>
+                        <th scope="col">收支类型</th>
+                        <th scope="col">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="category : ${categories}">
+                        <td>
+                            <form class="rename-form"
+                                  th:action="@{/categories/{id}/rename(id=${category.id})}"
+                                  method="post">
+                                <input type="hidden" name="_csrf"
+                                       th:value="${session.csrfToken}">
+                                <label class="sr-only"
+                                       th:for="${'rename-' + category.id}">分类名称</label>
+                                <input type="text" name="name"
+                                       th:id="${'rename-' + category.id}"
+                                       th:value="${category.name}"
+                                       maxlength="50" required>
+                                <button type="submit">保存名称</button>
+                            </form>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${category.type == 'INCOME' ? 'income' : 'expense'}"
+                                  th:text="${category.type == 'INCOME' ? '收入' : '支出'}">支出</span>
+                        </td>
+                        <td>
+                            <form data-delete-category
+                                  th:attr="data-category-name=${category.name}"
+                                  th:action="@{/categories/{id}/delete(id=${category.id})}"
+                                  method="post">
+                                <input type="hidden" name="_csrf"
+                                       th:value="${session.csrfToken}">
+                                <button class="danger" type="submit">删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(categories)}">
+                        <td colspan="3" class="empty-state">
+                            还没有分类。可以从上方常用分类库中勾选，也可以手动添加。
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+(function () {
+    'use strict';
+
+    const form = document.getElementById('preset-form');
+    if (!form) return;
+
+    const groups = Array.from(form.querySelectorAll('[data-preset-group]'));
+    const boxes = Array.from(form.querySelectorAll('.preset-checkbox'));
+    const filters = Array.from(form.querySelectorAll('[data-type-filter]'));
+    const search = document.getElementById('preset-search');
+    const selected = document.getElementById('preset-selected-count');
+    const submit = document.getElementById('add-presets');
+    let activeType = 'ALL';
+
+    document.querySelectorAll('[data-js-only]').forEach(function (element) {
+        element.hidden = false;
+    });
+
+    function updateSelection() {
+        const count = boxes.filter(function (box) {
+            return box.checked && !box.disabled;
+        }).length;
+
+        selected.textContent = String(count);
+        submit.disabled = count === 0;
+    }
+
+    function updateFilters() {
+        const query = search.value.trim().toLocaleLowerCase();
+        let count = 0;
+
+        groups.forEach(function (group) {
+            const typeMatches =
+                activeType === 'ALL' || group.dataset.type === activeType;
+            const titleMatches =
+                (group.dataset.groupTitle || '').toLocaleLowerCase().includes(query);
+            let groupCount = 0;
+
+            group.querySelectorAll('[data-preset-item]').forEach(function (item) {
+                const name =
+                    (item.dataset.presetName || '').toLocaleLowerCase();
+
+                item.hidden =
+                    !(typeMatches && (!query || titleMatches || name.includes(query)));
+
+                if (!item.hidden) groupCount += 1;
+            });
+
+            group.hidden = groupCount === 0;
+            group.querySelector('[data-group-count]').textContent = groupCount + ' 项';
+
+            if (!group.hidden && query) group.open = true;
+            count += groupCount;
+        });
+
+        const visible = groups.filter(function (group) {
+            return !group.hidden;
+        });
+
+        if (visible.length && !visible.some(function (group) { return group.open; })) {
+            visible[0].open = true;
+        }
+
+        document.getElementById('preset-no-results').hidden = count !== 0;
+        document.getElementById('preset-results-status').textContent =
+            '当前结果 ' + count + ' 项';
+    }
+
+    search.addEventListener('input', updateFilters);
+
+    filters.forEach(function (button) {
+        button.addEventListener('click', function () {
+            activeType = button.dataset.typeFilter;
+
+            filters.forEach(function (candidate) {
+                candidate.setAttribute('aria-pressed', String(candidate === button));
+            });
+
+            updateFilters();
+        });
+    });
+
+    document.getElementById('select-recommended').addEventListener('click', function () {
+        boxes.forEach(function (box) {
+            if (!box.disabled && box.dataset.recommended === 'true') {
+                box.checked = true;
+            }
+        });
+        updateSelection();
+    });
+
+    document.getElementById('select-visible').addEventListener('click', function () {
+        groups.forEach(function (group) {
+            if (group.hidden) return;
+
+            group.querySelectorAll('[data-preset-item]').forEach(function (item) {
+                const box = item.querySelector('.preset-checkbox');
+
+                if (!item.hidden && !box.disabled) {
+                    box.checked = true;
+                }
+            });
+        });
+        updateSelection();
+    });
+
+    document.getElementById('clear-selection').addEventListener('click', function () {
+        boxes.forEach(function (box) {
+            box.checked = false;
+        });
+        updateSelection();
+    });
+
+    form.addEventListener('change', function (event) {
+        if (event.target.classList.contains('preset-checkbox')) {
+            updateSelection();
+        }
+    });
+
+    document.querySelectorAll('form[data-delete-category]').forEach(function (deleteForm) {
+        deleteForm.addEventListener('submit', function (event) {
+            const name = deleteForm.dataset.categoryName || '这个分类';
+
+            if (!window.confirm('确认删除分类“' + name + '”？已被账单、预算或固定收支使用的分类不能删除。')) {
+                event.preventDefault();
+            }
+        });
+    });
+
+    updateFilters();
+    updateSelection();
+}());
+</script>
+</body>
+</html>

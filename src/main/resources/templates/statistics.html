@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>统计分析 · 个人收支管理</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="content-page">
+<div th:replace="~{fragments/nav :: siteNav}"></div>
+<main class="content-shell">
+    <header class="page-top"><div><h1>统计分析</h1><p>查看月度对比、每日趋势和消费排行。</p></div></header>
+    <section class="panel">
+        <form th:action="@{/statistics}" method="get" class="form-grid two">
+            <label class="field-label">查看月份<input type="month" name="month" th:value="${month}" required></label>
+            <div><button class="button button-secondary" type="submit">切换月份</button></div>
+        </form>
+    </section>
+    <section class="metric-grid" aria-label="本月汇总">
+        <article class="metric"><span>本月收入</span><strong class="amount-income" th:text="${'¥' + dashboard.income}">¥0</strong>
+            <small>上月 <span th:text="${'¥' + dashboard.previousIncome}">¥0</span> · 相差 <span th:text="${'¥' + dashboard.incomeDifference}">¥0</span></small></article>
+        <article class="metric"><span>本月支出</span><strong class="amount-expense" th:text="${'¥' + dashboard.expense}">¥0</strong>
+            <small>上月 <span th:text="${'¥' + dashboard.previousExpense}">¥0</span> · 相差 <span th:text="${'¥' + dashboard.expenseDifference}">¥0</span></small></article>
+        <article class="metric"><span>本月结余</span><strong th:text="${'¥' + dashboard.balance}">¥0</strong>
+            <small>收入减去支出</small></article>
+    </section>
+    <div class="chart-grid">
+        <section class="panel"><h2>每日收支趋势</h2><div id="trend-chart" class="chart" role="img" aria-label="本月每日收入和支出折线图"></div></section>
+        <section class="panel"><h2>支出分类占比</h2><div id="category-chart" class="chart" role="img" aria-label="本月支出分类占比图"></div></section>
+    </div>
+    <div class="chart-grid">
+        <section class="panel">
+            <h2>消费排行</h2>
+            <p class="empty-message" th:if="${#lists.isEmpty(dashboard.ranking)}">本月暂无支出记录。</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(dashboard.ranking)}">
+                <table class="data-table"><thead><tr><th>分类</th><th>支出金额</th></tr></thead><tbody>
+                <tr th:each="item : ${dashboard.ranking}"><td th:text="${item.name}">餐饮</td>
+                    <td th:text="${'¥' + item.amount}">¥0</td></tr>
+                </tbody></table>
+            </div>
+        </section>
+        <section class="panel">
+            <h2>预算提醒</h2>
+            <p class="empty-message" th:if="${#lists.isEmpty(budgets)}">本月未设置预算。<a th:href="@{/budgets}">去设置</a></p>
+            <div class="budget-row" th:each="budget : ${budgets}"
+                 th:classappend="${budget.status == '已超支' ? 'budget-over' : (budget.percent >= 80 ? 'budget-warn' : '')}">
+                <div class="budget-row-head"><strong th:text="${budget.categoryName}">餐饮</strong>
+                    <span th:text="${budget.status}">正常</span></div>
+                <div class="progress-track"><span class="progress-fill" th:style="${'width:' + budget.percent + '%'}"></span></div>
+                <small th:text="${'已用 ¥' + budget.spent + ' / ¥' + budget.amount}">已用 ¥0 / ¥0</small>
+            </div>
+        </section>
+    </div>
+</main>
+<script th:src="@{/js/echarts.min.js}"></script>
+<script th:inline="javascript">
+(function () {
+    const days = /*[[${days}]]*/ [];
+    const income = /*[[${dailyIncome}]]*/ [];
+    const expense = /*[[${dailyExpense}]]*/ [];
+    const names = /*[[${rankingNames}]]*/ [];
+    const amounts = /*[[${rankingAmounts}]]*/ [];
+    if (!window.echarts) return;
+    const trend = echarts.init(document.getElementById('trend-chart'));
+    trend.setOption({
+        color: ['#16805c', '#d98a38'], tooltip: {trigger: 'axis'},
+        legend: {data: ['收入', '支出'], textStyle: {fontSize: 14}},
+        grid: {left: 50, right: 18, top: 55, bottom: 45},
+        xAxis: {type: 'category', data: days, axisLabel: {fontSize: 13, interval: Math.max(0, Math.floor(days.length / 8) - 1)}},
+        yAxis: {type: 'value', axisLabel: {fontSize: 13}},
+        series: [
+            {name: '收入', type: 'line', smooth: true, data: income},
+            {name: '支出', type: 'line', smooth: true, data: expense}
+        ]
+    });
+    const category = echarts.init(document.getElementById('category-chart'));
+    category.setOption({
+        tooltip: {trigger: 'item', formatter: '{b}: ¥{c} ({d}%)'},
+        series: [{type: 'pie', radius: ['35%', '70%'],
+            data: names.map(function (name, index) { return {name: name, value: amounts[index]}; }),
+            label: {fontSize: 13, formatter: '{b}: {d}%'}}]
+    });
+    window.addEventListener('resize', function () { trend.resize(); category.resize(); });
+}());
+</script>
+</body>
+</html>

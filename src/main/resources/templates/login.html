@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 · 个人收支管理系统</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="auth-page">
+<main class="auth-shell">
+    <a class="auth-brand" th:href="@{/login}"><span class="brand-mark" aria-hidden="true">¥</span> 个人收支管理</a>
+    <section class="auth-card" aria-labelledby="login-title">
+        <span class="eyebrow">欢迎回来</span>
+        <h1 id="login-title">登录账号</h1>
+        <p class="auth-intro">继续管理你的分类与收支记录。</p>
+
+        <p class="notice notice-success" role="status" th:if="${success}" th:text="${success}"></p>
+        <p class="notice notice-error" role="alert" th:if="${error}" th:text="${error}"></p>
+
+        <form th:action="@{/login}" method="post">
+            <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+            <label class="form-field" for="username">用户名
+                <input id="username" type="text" name="username" th:value="${username}"
+                       maxlength="50" autocomplete="username" required autofocus>
+            </label>
+            <label class="form-field" for="password">密码
+                <input id="password" type="password" name="password"
+                       autocomplete="current-password" required>
+            </label>
+            <button class="button button-primary button-full" type="submit">登录</button>
+        </form>
+        <p class="auth-switch">还没有账号？<a th:href="@{/register}">立即注册</a></p>
+    </section>
+</main>
+</body>
+</html>
