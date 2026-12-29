@@ -2,19 +2,36 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>记录收支 · 个人收支管理</title>
+    <title>记录收支 · 小猪存钱罐</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body class="content-page">
 <div th:replace="~{fragments/nav :: siteNav}"></div>
 <main class="content-shell">
-    <header class="page-top"><div><h1 th:text="${editId == null ? '记一笔收支' : '编辑账单'}">记一笔收支</h1>
-        <p>金额用元填写，选择与你的收支类型一致的分类。</p></div>
+    <header class="page-top"><div><h1 th:text="${editId == null ? '🐷 记一笔收支' : '✏️ 编辑账单'}">🐷 记一笔收支</h1>
+        <p>金额用元填写，选择与你的收支类型一致的分类。也可以直接「说一句」自动填好～</p></div>
         <a th:href="@{/records}">返回账单</a></header>
     <p class="notice notice-error" role="alert" th:if="${error}" th:text="${error}"></p>
+
+    <!-- 语音记账：仅新增时展示，复用下方表单提交，不改动后端与 _csrf -->
+    <section class="panel voice-panel" th:if="${editId == null}">
+        <div class="voice-head"><h2>🎤 语音记账</h2><span class="chip">说一句就填好</span></div>
+        <p class="panel-note">例如「今天中午吃火锅花了 68 元」「发工资 8000 元」。识别后会自动填到下方表单，确认无误再点保存。</p>
+        <div class="voice-body">
+            <button type="button" class="voice-mic" id="voice-mic" aria-label="开始语音输入">🎤</button>
+            <div class="voice-waves" id="voice-waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="voice-status" id="voice-status">点麦克风说话，或在下方输入一句话</div>
+        </div>
+        <div class="voice-fallback">
+            <input type="text" id="voice-text" placeholder="也可打字：打车去公司 23 块5">
+            <button type="button" class="button button-secondary" id="voice-parse">识别并填入</button>
+        </div>
+        <p class="voice-result" id="voice-result" aria-live="polite"></p>
+    </section>
+
     <section class="panel">
         <p class="panel-note" th:if="${#lists.isEmpty(categories)}">还没有分类，请先到<a th:href="@{/categories}">分类管理</a>添加。</p>
-        <form th:action="${formAction}" method="post">
+        <form th:action="${formAction}" method="post" id="record-form">
             <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
             <div class="form-grid two">
                 <label class="field-label">收支类型
@@ -33,15 +50,15 @@
                     </select>
                 </label>
                 <label class="field-label">金额（元）
-                    <input type="number" name="amount" min="0.01" max="9999999999.99" step="0.01"
+                    <input type="number" id="record-amount" name="amount" min="0.01" max="9999999999.99" step="0.01"
                            th:value="${inputAmount}" required>
                 </label>
                 <label class="field-label">日期
-                    <input type="date" name="recordDate" th:value="${inputDate}" required>
+                    <input type="date" id="record-date" name="recordDate" th:value="${inputDate}" required>
                 </label>
             </div>
             <label class="field-label" style="display:block;margin-top:15px">备注（可选）
-                <textarea name="remark" maxlength="255" th:text="${inputRemark}"></textarea>
+                <textarea id="record-remark" name="remark" maxlength="255" th:text="${inputRemark}"></textarea>
             </label>
             <div class="form-actions">
                 <button class="button button-primary" type="submit">保存账单</button>
@@ -62,6 +79,127 @@
     }
     type.addEventListener('change', filter);
     filter();
+
+    // ---------- 语音记账（Web Speech API + 自然语言解析） ----------
+    const mic = document.getElementById('voice-mic');
+    const waves = document.getElementById('voice-waves');
+    const statusEl = document.getElementById('voice-status');
+    const textEl = document.getElementById('voice-text');
+    const parseBtn = document.getElementById('voice-parse');
+    const resultEl = document.getElementById('voice-result');
+    const amountEl = document.getElementById('record-amount');
+    const dateEl = document.getElementById('record-date');
+    const remarkEl = document.getElementById('record-remark');
+    if (!mic) return;
+
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) {
+        mic.disabled = true;
+        mic.style.opacity = '.5';
+        statusEl.textContent = '当前浏览器不支持语音识别，可直接用下方「输入一句话」体验';
+    }
+
+    // 语义关键词 → 分类名匹配（自动适配当前用户已建分类）
+    const SEMANTICS = {
+        '餐饮': ['吃','饭','午餐','午饭','早餐','晚饭','火锅','外卖','餐','食堂','聚餐','烧烤','面','奶茶','咖啡','小吃','蛋糕','甜品'],
+        '零食': ['零食','薯片','糖','水果','饮料'],
+        '交通': ['打车','地铁','公交','滴滴','出租','高铁','机票','加油','车费','交通','停车'],
+        '购物': ['买','购物','衣服','鞋','包','淘宝','京东','超市','护肤品'],
+        '日用': ['日用','纸巾','洗发','牙膏','生活用品','家居','超市'],
+        '娱乐': ['电影','游戏','娱乐','KTV','旅游','门票','会员','演唱会'],
+        '医疗': ['医院','药','看病','体检','医疗','挂号'],
+        '学习': ['书','学习','课程','培训','考试','文具','网课'],
+        '工资': ['工资','薪水'],
+        '兼职': ['兼职','家教','外快'],
+        '红包': ['红包','压岁钱'],
+        '理财': ['理财','基金','股票','利息','收益']
+    };
+    const INCOME_WORDS = ['工资','薪水','收入','兼职','红包','理财','赚','进账','报销','奖金','生活费','发了','收到'];
+
+    function findCategory(text, wantedType) {
+        const options = Array.from(category.options).filter(function (o) {
+            return o.value && o.dataset.type === wantedType;
+        });
+        if (!options.length) return null;
+        // 1) 分类名直接出现在句子里
+        for (const o of options) {
+            if (text.includes(o.textContent.trim())) return o;
+        }
+        // 2) 按语义关键词匹配分类名
+        for (const [catName, words] of Object.entries(SEMANTICS)) {
+            if (!words.some(function (w) { return text.includes(w); })) continue;
+            const hit = options.find(function (o) { return o.textContent.trim().includes(catName); });
+            if (hit) return hit;
+        }
+        // 3) 兜底：该类型第一个分类
+        return options[0];
+    }
+
+    function parseAmount(text) {
+        const m2 = text.match(/(\d+)\s*块\s*([0-9一二三四五六七八九])\s*[毛角]?/);
+        if (m2) {
+            const tail = m2[2];
+            const digit = /[0-9]/.test(tail) ? tail : String('一二三四五六七八九'.indexOf(tail) + 1);
+            return parseFloat(m2[1] + '.' + digit);
+        }
+        const m = text.match(/(\d+(?:\.\d+)?)\s*(?:元|块|¥|rmb)?/i);
+        return m ? parseFloat(m[1]) : null;
+    }
+
+    function apply(text) {
+        text = (text || '').trim();
+        if (!text) { statusEl.textContent = '没听清，再说一次或手动输入吧～'; return; }
+        const amount = parseAmount(text);
+        if (!amount || amount <= 0) {
+            resultEl.textContent = '😅 没识别到金额，试试说「午饭花了 30 元」';
+            resultEl.className = 'voice-result show warn';
+            return;
+        }
+        const wantedType = INCOME_WORDS.some(function (w) { return text.includes(w); }) ? 'INCOME' : 'EXPENSE';
+        const cat = findCategory(text, wantedType);
+        type.value = wantedType;
+        filter();
+        if (cat) category.value = cat.value;
+        amountEl.value = amount.toFixed(2);
+        if (!dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+        remarkEl.value = text.slice(0, 255);
+        resultEl.textContent = '✅ 已识别：' + (wantedType === 'INCOME' ? '收入' : '支出') + ' ¥' +
+            amount.toFixed(2) + (cat ? ' · ' + cat.textContent.trim() : ' · 请手动选择分类') +
+            '，确认后点「保存账单」即可。';
+        resultEl.className = 'voice-result show';
+        statusEl.textContent = '识别完成，已填入下方表单';
+    }
+
+    parseBtn.addEventListener('click', function () { apply(textEl.value); });
+    textEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); apply(textEl.value); } });
+
+    let recognition = null;
+    mic.addEventListener('click', function () {
+        if (!Speech) return;
+        if (recognition) { recognition.stop(); return; }
+        recognition = new Speech();
+        recognition.lang = 'zh-CN';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        mic.classList.add('listening');
+        waves.classList.add('run');
+        statusEl.textContent = '正在听你说… 🎧';
+        resultEl.className = 'voice-result';
+        recognition.onresult = function (event) {
+            const said = event.results[0][0].transcript;
+            textEl.value = said;
+            apply(said);
+        };
+        recognition.onerror = function () {
+            statusEl.textContent = '语音识别失败，可直接用下方输入一句话';
+        };
+        recognition.onend = function () {
+            recognition = null;
+            mic.classList.remove('listening');
+            waves.classList.remove('run');
+        };
+        try { recognition.start(); } catch (e) { recognition = null; mic.classList.remove('listening'); waves.classList.remove('run'); }
+    });
 }());
 </script>
 </body>

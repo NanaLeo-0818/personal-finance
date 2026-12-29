@@ -11,6 +11,7 @@
     <header class="page-top">
         <div><h1>收支账单</h1><p>按月份、类型和分类查看自己的记录。</p></div>
         <div class="page-actions">
+            <a class="button button-secondary" th:href="@{/records/import}">📥 导入账单</a>
             <a class="button button-secondary" th:href="@{/records/export(month=${month})}">导出本月 CSV</a>
             <a class="button button-primary" th:href="@{/records/new}">＋ 记一笔</a>
         </div>
