@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>首页 · 个人收支管理系统</title>
+    <title>小猪存钱罐 · 首页</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body class="app-page dashboard-page">
@@ -142,7 +142,7 @@
         const expense = /*[[${chartExpense}]]*/ [];
         const trend = echarts.init(trendTarget);
         trend.setOption({
-            color: ['#11866c', '#e59d60'],
+            color: ['#48c28a', '#ff8fa3'],
             tooltip: {trigger: 'axis', valueFormatter: function (value) { return '¥' + value; }},
             legend: {data: ['收入', '支出'], right: 8, top: 2, textStyle: {fontSize: 14}},
             grid: {left: 48, right: 18, top: 48, bottom: 35},
@@ -161,7 +161,7 @@
         const amounts = /*[[${chartCategoryAmounts}]]*/ [];
         const category = echarts.init(categoryTarget);
         category.setOption({
-            color: ['#14a084', '#76b7a4', '#e6a16a', '#8099dc', '#caa5c5', '#aec8d1'],
+            color: ['#ff8fa3', '#ffb37a', '#ffd66b', '#6fd6a8', '#7cc0ff', '#bfa6ff'],
             tooltip: {trigger: 'item', formatter: '{b}: ¥{c} ({d}%)'},
             legend: {type: 'scroll', bottom: 0, textStyle: {fontSize: 13}},
             series: [{type: 'pie', radius: ['47%', '72%'], center: ['50%', '44%'],

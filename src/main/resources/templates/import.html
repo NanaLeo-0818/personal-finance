@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>导入账单 · 小猪存钱罐</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="content-page">
+<div th:replace="~{fragments/nav :: siteNav}"></div>
+<main class="content-shell">
+    <header class="page-top">
+        <div><h1>📥 导入账单</h1><p>把整理好的 CSV 一次性导入，自动匹配你的分类并入库。</p></div>
+        <a th:href="@{/records}">返回账单</a>
+    </header>
+
+    <p class="notice notice-error" role="alert" th:if="${error}" th:text="${error}"></p>
+    <p class="notice notice-success" role="status" th:if="${success}" th:text="${success}"></p>
+    <div class="import-result warn" th:if="${importErrors != null and !#lists.isEmpty(importErrors)}">
+        <div style="margin-bottom:6px">⚠️ 以下行未导入（其余已成功保存）：</div>
+        <ul style="margin:0;padding-left:20px">
+            <li th:each="msg : ${importErrors}" th:text="${msg}"></li>
+        </ul>
+    </div>
+
+    <section class="panel">
+        <h2>CSV 格式说明</h2>
+        <p class="panel-note">
+            列顺序：<code>日期,类型,分类,金额,备注</code>；类型为「收入 / 支出」（也支持 INCOME / EXPENSE），
+            日期为 <code>YYYY-MM-DD</code>。分类需与你在
+            <a th:href="@{/categories}">分类管理</a>中已建的名称和类型一致（不会自动新建分类）。
+            本系统<a th:href="@{/records/export}">导出的 CSV</a> 可直接导回。
+        </p>
+        <div class="import-drop" id="import-drop">
+            <div class="import-emoji">📄</div>
+            <div style="font-weight:700;margin-bottom:4px">把 CSV 文件拖到这里，或点击选择</div>
+            <div style="font-size:13px;color:var(--muted)">支持 UTF-8 编码的 .csv / .txt</div>
+            <input type="file" id="csv-file" accept=".csv,.txt" style="display:none">
+            <div class="import-actions">
+                <button type="button" class="button button-secondary" id="pick-file">选择文件</button>
+                <button type="button" class="button button-secondary" id="download-tpl">⬇ 下载示例模板</button>
+                <button type="button" class="button button-secondary" id="fill-sample">填入示例</button>
+            </div>
+        </div>
+
+        <form th:action="@{/records/import}" method="post" style="margin-top:18px">
+            <input type="hidden" name="_csrf" th:value="${session.csrfToken}">
+            <label class="field-label" style="display:block">CSV 内容（可直接粘贴或修改）
+                <textarea name="csv" id="csv-text" rows="8" th:text="${csv}"
+                          placeholder="日期,类型,分类,金额,备注&#10;2026-12-01,支出,餐饮,35.00,午饭&#10;2026-12-02,收入,工资,8000.00,12月工资"></textarea>
+            </label>
+            <div id="csv-preview" class="import-preview"></div>
+            <div class="form-actions">
+                <button class="button button-primary" type="submit">✅ 确认导入</button>
+                <a class="button button-secondary" th:href="@{/records}">取消</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>我当前的分类</h2>
+        <p class="panel-note">导入时分类名需与下面之一完全一致（含收入/支出类型）：</p>
+        <div th:if="${#lists.isEmpty(categories)}" class="empty-message">还没有分类，请先到<a th:href="@{/categories}">分类管理</a>添加。</div>
+        <div th:unless="${#lists.isEmpty(categories)}" style="display:flex;flex-wrap:wrap;gap:8px">
+            <span class="chip" th:each="c : ${categories}"
+                  th:text="${(c.type == 'INCOME' ? '💰 ' : '💸 ') + c.name}">分类</span>
+        </div>
+    </section>
+</main>
+<script>
+(function () {
+    const drop = document.getElementById('import-drop');
+    const file = document.getElementById('csv-file');
+    const text = document.getElementById('csv-text');
+    const preview = document.getElementById('csv-preview');
+
+    document.getElementById('pick-file').addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () { if (file.files[0]) readFile(file.files[0]); });
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('dragover'); });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('dragover'); });
+    drop.addEventListener('drop', function (e) {
+        e.preventDefault(); drop.classList.remove('dragover');
+        if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+    });
+    function readFile(f) {
+        const reader = new FileReader();
+        reader.onload = function () { text.value = reader.result; renderPreview(); };
+        reader.readAsText(f, 'UTF-8');
+    }
+
+    document.getElementById('download-tpl').addEventListener('click', function () {
+        const tpl = '\uFEFF日期,类型,分类,金额,备注\r\n'
+            + '2026-12-01,支出,餐饮,35.00,午饭\r\n'
+            + '2026-12-02,支出,交通,12.00,地铁\r\n'
+            + '2026-12-03,收入,工资,8000.00,12月工资\r\n';
+        const blob = new Blob([tpl], {type: 'text/csv;charset=utf-8'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '账单导入模板.csv';
+        a.click();
+    });
+
+    document.getElementById('fill-sample').addEventListener('click', function () {
+        text.value = '日期,类型,分类,金额,备注\r\n'
+            + '2026-12-05,支出,餐饮,28.50,牛肉面\r\n'
+            + '2026-12-06,支出,交通,15.00,打车\r\n'
+            + '2026-12-07,收入,兼职,300.00,家教\r\n';
+        renderPreview();
+    });
+
+    function parseLine(line) {
+        const cells = []; let cur = '', q = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (q) {
+                if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+                else if (ch === '"') q = false;
+                else cur += ch;
+            } else if (ch === '"' && cur === '') q = true;
+            else if (ch === ',') { cells.push(cur); cur = ''; }
+            else cur += ch;
+        }
+        cells.push(cur);
+        return cells;
+    }
+
+    function renderPreview() {
+        const raw = text.value.trim();
+        if (!raw) { preview.innerHTML = ''; return; }
+        const lines = raw.split(/\r?\n/).filter(function (l) { return l.trim(); });
+        const body = lines.slice(1).map(parseLine).map(function (c) {
+            const type = (c[1] || '').trim();
+            const cls = (type === '收入' || type.toUpperCase() === 'INCOME') ? 'amount-income' : 'amount-expense';
+            return '<tr><td>' + esc(c[0]) + '</td><td>' + esc(type) + '</td><td>' + esc(c[2]) +
+                '</td><td class="' + cls + '">' + esc(c[3]) + '</td><td>' + esc(c[4] || '') + '</td></tr>';
+        }).join('');
+        preview.innerHTML = '<div style="font-weight:700;margin-bottom:8px">预览（共 ' + (lines.length - 1) + ' 行，最终以服务端校验为准）</div>'
+            + '<div class="table-wrap"><table class="data-table"><thead><tr><th>日期</th><th>类型</th><th>分类</th><th>金额</th><th>备注</th></tr></thead><tbody>'
+            + body + '</tbody></table></div>';
+    }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (m) { return {'&':'&amp;','<':'&lt;','>':'&gt;'}[m]; }); }
+
+    text.addEventListener('input', renderPreview);
+    renderPreview();
+}());
+</script>
+</body>
+</html>
