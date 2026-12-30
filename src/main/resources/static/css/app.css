@@ -239,6 +239,12 @@ button, input { font: inherit; }
 .voice-result.show { display: block; }
 .voice-result.warn { background: var(--lemon-soft); color: #b57a1f; }
 
+/* ---------- 分类自动识别提示 ---------- */
+.auto-hint { display: none; margin-top: 10px; padding: 9px 14px; border-radius: 12px;
+    background: var(--lav-soft); color: #7c62d6; font-size: 13px; font-weight: 600; }
+.auto-hint.show { display: block; }
+.auto-hint.manual { background: var(--sky-soft); color: #3f95e6; }
+
 /* ---------- 导入账单 ---------- */
 .import-drop { border: 2px dashed #ffcfd9; border-radius: 20px; padding: 26px; text-align: center; background: #fff7f9; }
 .import-drop.dragover { background: #ffeef3; border-color: var(--pink); }
